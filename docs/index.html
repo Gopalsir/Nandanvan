@@ -793,7 +793,7 @@ async function restoreVerifiedLogin() {
         : 'TinyDB Session ફોર્મેટ ખોટું છે. ફરી Auto Login કરો અથવા Login કરો.');
       document.getElementById('session-retry').classList.remove('hidden');
     } else if (nativeRestoreStatus === 'empty') {
-      showSessionFeedback('આ App માં હજુ Login Session સેવ નથી. એક વખત Login કરો.');
+      showSessionFeedback('આ App માં રજિસ્ટર્ડ મોબાઈલ અને પાસવર્ડ થી Login કરો.');
     }
     lucide.createIcons();
     return;
@@ -803,7 +803,7 @@ async function restoreVerifiedLogin() {
     const user = JSON.parse(savedUser);
 
     // The database is authoritative for expiration and revocation.
-    document.getElementById('session-loading').textContent = 'Supabase માં Session ચકાસાઈ રહ્યું છે...';
+    document.getElementById('session-loading').textContent = 'Login Session ચકાસાઈ રહ્યું છે...';
     const data = await secureApi('getData');
 
     currentUser = data.role === 'admin' ? { role: 'admin' } : (data.role === 'tenant' ? { role: 'tenant', tenantId: data.userId, flatId: '' } : { role: 'member', flatIds: data.flatIds || [], flatId: (data.flatIds || []).includes(user.selectedFlatId) ? user.selectedFlatId : ((data.flatIds || [])[0] || '') });
@@ -821,12 +821,12 @@ async function restoreVerifiedLogin() {
     console.error('Session restore error:', err);
     if (/Session expired|Tenant access expired/i.test(err.message) || err instanceof SyntaxError) {
       clearSession();
-      showSessionFeedback('Supabase Session સમાપ્ત અથવા રદ થઈ છે. એક વખત ફરી Login કરો.');
+      showSessionFeedback('Login Session સમાપ્ત અથવા રદ થઈ છે. એક વખત ફરી Login કરો.');
     } else {
       // Transient connection errors must not discard a remembered session.
       currentUser = null;
       document.getElementById('session-retry').classList.remove('hidden');
-      showSessionFeedback('Session મળી છે, પરંતુ Supabase ચકાસણી અથવા Dashboard લોડ નિષ્ફળ રહ્યું. ફરી Auto Login કરો.');
+      showSessionFeedback('Session મળી છે, પરંતુ Login ચકાસણી અથવા Dashboard લોડ નિષ્ફળ રહ્યું. ફરી Auto Login કરો.');
       showToast('કનેક્શન ચકાસો અને ફરી Auto Login કરો.', 'warning');
     }
     showLoginScreen();
