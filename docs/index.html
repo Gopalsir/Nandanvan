@@ -89,11 +89,11 @@
         <div id="month-calendar-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
       </div>
 
-      <div class="bg-slate-50 px-6 py-3.5 border-t border-slate-100 flex justify-end flex-shrink-0">
+      <!-- <div class="bg-slate-50 px-6 py-3.5 border-t border-slate-100 flex justify-end flex-shrink-0">
         <button onclick="closeMonthCalendarModal()" class="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold transition">
           બંધ કરો
         </button>
-      </div>
+      </div> -->
     </div>
   </div>
 
@@ -574,12 +574,12 @@ async function syncFromSupabase(showNotification = false) {
   const syncIcon = document.getElementById('header-sync-icon');
   if (shell) shell.inert = true;
   if (syncIcon) syncIcon.classList.add('animate-spin');
-  updateSyncBadgeUI('Supabase લોડ થાય છે...', false);
+  updateSyncBadgeUI('Server લોડ થાય છે...', false);
   try {
     const data = await secureApi('getData');
     applySecureState(data);
     updateSyncBadgeUI('Supabase Live', true);
-    if (showNotification) showToast('Supabase માંથી ડેટા લોડ થઈ ગયો!');
+    if (showNotification) showToast('Server માંથી ડેટા લોડ થઈ ગયો!');
     if (currentUser) renderActiveTab();
     return true;
   } catch (err) {
