@@ -52,9 +52,9 @@
   <div id="pdf-render-sandbox" class="fixed -left-[9999px] top-0 bg-white text-slate-900" style="font-family: 'Noto Sans Gujarati', sans-serif;"></div>
 
   <!-- 1-Year Month-Only Maintenance Calendar Modal (Member) -->
-  <div id="month-calendar-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-4">
-    <div class="bg-white rounded-3xl shadow-2xl max-w-xl w-full overflow-hidden animate-fade">
-      <div class="bg-theme text-white p-5 flex items-center justify-between">
+  <div id="month-calendar-modal" role="dialog" aria-modal="true" aria-labelledby="cal-modal-title" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 hidden items-center justify-center p-3 sm:p-4">
+    <div class="bg-white rounded-3xl shadow-2xl max-w-xl w-full overflow-hidden animate-fade" style="display:flex;flex-direction:column;max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);">
+      <div class="bg-theme text-white p-4 sm:p-5 flex items-center justify-between gap-2 flex-shrink-0">
         <div class="flex items-center gap-3">
           <div class="w-10 h-10 rounded-xl bg-white/20 flex items-center justify-center">
             <i data-lucide="calendar-days" class="w-5 h-5"></i>
@@ -64,12 +64,10 @@
             <p class="text-xs text-white/85" id="cal-modal-subtitle">ફ્લેટ નંબર</p>
           </div>
         </div>
-        <button onclick="closeMonthCalendarModal()" class="p-1.5 rounded-lg hover:bg-white/20 transition">
-          <i data-lucide="x" class="w-5 h-5"></i>
-        </button>
+        <button type="button" onclick="closeMonthCalendarModal()" aria-label="કેલેન્ડર બંધ કરો" title="બંધ કરો" class="flex-shrink-0 flex items-center justify-center rounded-xl bg-white/20 hover:bg-white/30 transition" style="width:44px;height:44px;color:white;font-size:32px;line-height:1;font-family:Arial,sans-serif;">&times;</button>
       </div>
 
-      <div class="p-5 sm:p-6">
+      <div class="p-4 sm:p-6 overflow-y-auto" style="min-height:0;flex:1 1 auto;overscroll-behavior:contain;">
         <div class="flex items-center justify-between gap-3 mb-4">
           <label for="cal-year-select" class="text-sm font-bold text-slate-700">વર્ષ પસંદ કરો</label>
           <select id="cal-year-select" onchange="renderMonthCalendarYear()" class="w-36 px-3 py-2 rounded-xl border border-slate-200 bg-white text-sm font-bold"></select>
@@ -91,7 +89,7 @@
         <div id="month-calendar-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
       </div>
 
-      <div class="bg-slate-50 px-6 py-3.5 border-t border-slate-100 flex justify-end">
+      <div class="bg-slate-50 px-6 py-3.5 border-t border-slate-100 flex justify-end flex-shrink-0">
         <button onclick="closeMonthCalendarModal()" class="px-5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs sm:text-sm font-bold transition">
           બંધ કરો
         </button>
@@ -223,7 +221,9 @@
       </div>
 
       <div class="p-6">
-        <form id="mobile-login-form" onsubmit="handleMobileLogin(event)" class="space-y-4">
+        <div id="session-loading" class="py-8 text-center font-bold text-theme" role="status">લોગિન સેશન ચકાસાઈ રહ્યું છે...</div>
+        <button id="session-retry" type="button" onclick="initAuth()" class="hidden w-full mb-3 py-3 rounded-xl border border-teal-600 text-theme font-bold">ફરી Auto Login કરો</button>
+        <form id="mobile-login-form" onsubmit="handleMobileLogin(event)" class="hidden space-y-4">
           <div>
             <label class="block text-xs font-bold text-slate-600 mb-1.5">રજિસ્ટર્ડ મોબાઈલ નંબર નાખો</label>
             <input type="tel" id="login-mobile" required inputmode="numeric" autocomplete="tel" pattern="[0-9]{10}" maxlength="10" placeholder="૧૦ અંકનો મોબાઈલ નંબર" class="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm font-bold focus:outline-none focus:border-teal-600" />
@@ -295,8 +295,8 @@
     // =========================================================================
     // 1. CONSTANTS, SUPABASE CONFIG & GUJARATI SAMPLE DATA
     // =========================================================================
-    // WebViewer compatibility: use persistent storage when available,
-    // otherwise keep the session in memory until the page is closed/reloaded.
+    // WebViewer compatibility: use browser persistent storage when possible.
+    // MIT App Inventor TinyDB bridge stores the session token, never the password.
     const ERPStorage = (() => {
       const memory = Object.create(null);
       let storage = null;
@@ -309,25 +309,23 @@
       } catch (_) {}
       return {
         getItem(key) {
-          if (Object.prototype.hasOwnProperty.call(memory, key)) return memory[key];
+          if (Object.prototype.hasOwnProperty.call(memory,key)) return memory[key];
           try { return storage ? storage.getItem(key) : null; } catch (_) { return null; }
         },
-        setItem(key, value) {
+        setItem(key,value) {
           memory[key] = String(value);
-          try { if (storage) storage.setItem(key, String(value)); } catch (_) {}
+          try { if(storage) storage.setItem(key,String(value)); } catch (_) {}
         },
         removeItem(key) {
           memory[key] = null;
-          try { if (storage) storage.removeItem(key); } catch (_) {}
+          try { if(storage) storage.removeItem(key); } catch (_) {}
         }
       };
     })();
-    // ERP state consists of JSON-compatible data returned by Supabase.
     function cloneERPState(value) {
       return typeof window.structuredClone === 'function'
         ? window.structuredClone(value) : JSON.parse(JSON.stringify(value));
     }
-
     const LEGACY_STORAGE_KEY = 'nandanvan_township_erp_guj_v2';
     let cloudRevision = null;
     let confirmedState = null;
@@ -336,6 +334,60 @@
     const ADMIN_SESSION_KEY = 'nandanvan_admin_session_guj';
     const AUTH_TOKEN_KEY = 'nandanvan_supabase_auth_token_v1';
     const AUTH_USER_KEY = 'nandanvan_supabase_auth_user_v1';
+    function sendNativeSessionMessage(message) {
+      if (location.origin !== 'https://gopalsir.github.io' || location.pathname !== '/Nandanvan/') return false;
+      try {
+        if (!window.AppInventor || typeof window.AppInventor.setWebViewString !== 'function') return false;
+        window.AppInventor.setWebViewString(message);
+        return true;
+      } catch (_) { return false; }
+    }
+    function persistNativeSession() {
+      const token = ERPStorage.getItem(AUTH_TOKEN_KEY);
+      const user = ERPStorage.getItem(AUTH_USER_KEY);
+      if (token && user) {
+        // URI encoding lets App Inventor safely quote this as a JS string.
+        sendNativeSessionMessage('NDV_SAVE:' + encodeURIComponent(JSON.stringify({token,user})));
+      }
+    }
+    function forgetNativeSession() {
+      sendNativeSessionMessage('NDV_CLEAR');
+    }
+    let nativeRestoreResolve = null;
+    let nativeSessionReady = false;
+    window.NandanvanRestoreSession = function(encoded) {
+      if (!nativeRestoreResolve) return;
+      const resolve = nativeRestoreResolve;
+      nativeRestoreResolve = null;
+      try {
+        if (encoded) {
+          const saved = JSON.parse(decodeURIComponent(encoded));
+          if (typeof saved.token === 'string' && /^[a-f0-9]{64}$/i.test(saved.token) &&
+              typeof saved.user === 'string') {
+            JSON.parse(saved.user);
+            ERPStorage.setItem(AUTH_TOKEN_KEY, saved.token);
+            ERPStorage.setItem(AUTH_USER_KEY, saved.user);
+          }
+        }
+      } catch (_) {}
+      resolve();
+    };
+    function restoreNativeSession() {
+      return new Promise(resolve => {
+        nativeRestoreResolve = resolve;
+        if (!sendNativeSessionMessage('NDV_RESTORE')) {
+          nativeRestoreResolve = null;
+          resolve();
+          return;
+        }
+        setTimeout(() => {
+          if (nativeRestoreResolve === resolve) {
+            nativeRestoreResolve = null;
+            resolve();
+          }
+        }, 3000);
+      });
+    }
     // Supabase configuration lives in config.js (public/publishable key only).
     const SUPABASE_CONFIG = window.NANDANVAN_SUPABASE || {};
     function isSupabaseConfigured() {
@@ -666,7 +718,30 @@ async function syncFromSupabase(showNotification = false) {
     // 3. AUTHENTICATION & AUTO-LOGIN SESSION MANAGEMENT
     // =========================================================================
     
+let authRestoring = false;
 async function initAuth() {
+  if (authRestoring) return;
+  authRestoring = true;
+  const form = document.getElementById('mobile-login-form');
+  const loading = document.getElementById('session-loading');
+  const retry = document.getElementById('session-retry');
+  form.classList.add('hidden');
+  loading.classList.remove('hidden');
+  retry.classList.add('hidden');
+  try {
+    if (!nativeSessionReady) {
+      await restoreNativeSession();
+      nativeSessionReady = true;
+    }
+    await restoreVerifiedLogin();
+  } finally {
+    loading.classList.add('hidden');
+    form.classList.remove('hidden');
+    authRestoring = false;
+  }
+}
+
+async function restoreVerifiedLogin() {
   applyThemeAndBranding();
   populateLoginFlatDropdown();
   updateSyncBadgeUI(isSupabaseConfigured() ? 'Supabase તૈયાર' : 'config.js સેટ કરો', false);
@@ -683,28 +758,29 @@ async function initAuth() {
   try {
     const user = JSON.parse(savedUser);
 
-    if (
-      user.expiresAt &&
-      new Date(user.expiresAt).getTime() < Date.now()
-    ) {
-      throw new Error('Session expired.');
-    }
-
+    // The database is authoritative for expiration and revocation.
     const data = await secureApi('getData');
 
     currentUser = data.role === 'admin' ? { role: 'admin' } : (data.role === 'tenant' ? { role: 'tenant', tenantId: data.userId, flatId: '' } : { role: 'member', flatIds: data.flatIds || [], flatId: (data.flatIds || []).includes(user.selectedFlatId) ? user.selectedFlatId : ((data.flatIds || [])[0] || '') });
 
     applySecureState(data);
-
+    if (data.expiresAt) {
+      user.expiresAt = data.expiresAt;
+      ERPStorage.setItem(AUTH_USER_KEY, JSON.stringify(user));
+    }
+    persistNativeSession();
     enterApp();
 
   } catch (err) {
     console.error('Session restore error:', err);
-
-    ERPStorage.removeItem(AUTH_TOKEN_KEY);
-    ERPStorage.removeItem(AUTH_USER_KEY);
-
-    clearSession();
+    if (/Session expired|Tenant access expired/i.test(err.message) || err instanceof SyntaxError) {
+      clearSession();
+    } else {
+      // Transient connection errors must not discard a remembered session.
+      currentUser = null;
+      document.getElementById('session-retry').classList.remove('hidden');
+      showToast('કનેક્શન ચકાસો અને ફરી Auto Login કરો.', 'warning');
+    }
     showLoginScreen();
   }
 
@@ -769,6 +845,7 @@ async function handleMobileLogin(e) {
 
     document.getElementById('login-password').value = '';
     showToast('લોગિન સફળ રહ્યું!');
+    persistNativeSession();
     enterApp();
 
   } catch (err) {
@@ -800,6 +877,8 @@ function applySecureState(data) {
 }
 
 function clearSession() {
+  forgetNativeSession();
+  document.getElementById('session-retry').classList.add('hidden');
   for (const key of [AUTH_TOKEN_KEY, AUTH_USER_KEY, MEMBER_SESSION_KEY, ADMIN_SESSION_KEY, LEGACY_STORAGE_KEY]) ERPStorage.removeItem(key);
   currentUser = null;
   cloudRevision = null;
@@ -858,8 +937,7 @@ async function logoutUser() {
       } else {
         const flat = getFlatById(currentUser.flatId);
         if (!flat) {
-          ERPStorage.removeItem(MEMBER_SESSION_KEY);
-          currentUser = null;
+          clearSession();
           document.getElementById('app-shell').classList.add('hidden');
           document.getElementById('login-screen').classList.remove('hidden');
           populateLoginFlatDropdown();
@@ -921,6 +999,7 @@ async function logoutUser() {
       const saved = JSON.parse(ERPStorage.getItem(AUTH_USER_KEY) || '{}');
       saved.selectedFlatId = String(flatId);
       ERPStorage.setItem(AUTH_USER_KEY, JSON.stringify(saved));
+      persistNativeSession();
       closeMemberFlatChooser();
       enterApp();
     }
@@ -2482,8 +2561,7 @@ async function changeAdminPassword(e) {
 
       showToast('Admin Password સફળતાપૂર્વક બદલાઈ ગયો! ફરી Login કરો.');
 
-      ERPStorage.removeItem(AUTH_TOKEN_KEY);
-      ERPStorage.removeItem(AUTH_USER_KEY);
+      clearSession();
 
       setTimeout(() => {
         location.reload();
@@ -2675,6 +2753,7 @@ async function changeAdminPassword(e) {
       const modal = document.getElementById('month-calendar-modal');
       modal.classList.remove('hidden');
       modal.classList.add('flex');
+      modal.querySelector('button').focus();
       lucide.createIcons();
     }
 
@@ -2710,6 +2789,12 @@ async function changeAdminPassword(e) {
       lucide.createIcons();
     }
 
+    document.getElementById('month-calendar-modal').addEventListener('click', function(e) {
+      if (e.target === this) closeMonthCalendarModal();
+    });
+    document.addEventListener('keydown', function(e) {
+      if(e.key === 'Escape' && !document.getElementById('month-calendar-modal').classList.contains('hidden')) closeMonthCalendarModal();
+    });
     function closeMonthCalendarModal() {
       const modal = document.getElementById('month-calendar-modal');
       modal.classList.add('hidden');
@@ -3006,7 +3091,7 @@ ${renderMonthYearPicker('member-exp', memberExpMonth, 'member-expense')}
       if (newPass.length < 6) { showToast('નવો પાસવર્ડ ઓછામાં ઓછા 6 અક્ષરનો હોવો જોઈએ.', 'warning'); return; }
       try {
         await secureApi('changePassword', {oldPassword: document.getElementById('mem-old-pass')?.value || '', newPassword:newPass});
-        ERPStorage.removeItem(AUTH_TOKEN_KEY); ERPStorage.removeItem(AUTH_USER_KEY);
+        clearSession();
         showToast('પાસવર્ડ બદલાયો. નવા પાસવર્ડથી ફરી Login કરો.');
         setTimeout(()=>location.reload(),800);
       } catch(err) { showToast(err.message || 'પાસવર્ડ બદલાયો નથી.', 'error'); }
