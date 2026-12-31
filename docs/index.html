@@ -215,13 +215,13 @@
         </div>
         <h1 class="text-2xl font-extrabold tracking-tight" id="login-society-title">નંદનવન ટાઉનશીપ</h1>
         <p class="text-xs text-white/90 mt-1 font-medium">નંદનવન ટાઉનશીપ B1 - મેન્ટેનન્સ ERP</p>
-        <div id="login-sync-status" class="mt-2 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 text-[11px] font-bold">
+        <!-- <div id="login-sync-status" class="mt-2 inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/15 text-[11px] font-bold">
           <i data-lucide="database" class="w-3 h-3"></i> Supabase ડેટાબેઝ
-        </div> 
+        </div>  -->
       </div>
 
       <div class="p-6">
-        <!-- <div id="session-loading" class="py-8 text-center font-bold text-theme" role="status">લોગિન સેશન ચકાસાઈ રહ્યું છે...</div> -->
+        <div id="session-loading" class="py-8 text-center font-bold text-theme" role="status">લોગિન સેશન ચકાસાઈ રહ્યું છે...</div>
         <p id="session-feedback" role="status" class="hidden mb-3 p-3 rounded-xl bg-teal-50 text-slate-700 text-xs font-bold"></p>
         <button id="session-retry" type="button" onclick="initAuth()" class="hidden w-full mb-3 py-3 rounded-xl border border-teal-600 text-theme font-bold">ફરી Auto Login કરો</button>
         <form id="mobile-login-form" onsubmit="handleMobileLogin(event)" class="hidden space-y-4">
