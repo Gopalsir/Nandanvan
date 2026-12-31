@@ -295,6 +295,39 @@
     // =========================================================================
     // 1. CONSTANTS, SUPABASE CONFIG & GUJARATI SAMPLE DATA
     // =========================================================================
+    // WebViewer compatibility: use persistent storage when available,
+    // otherwise keep the session in memory until the page is closed/reloaded.
+    const ERPStorage = (() => {
+      const memory = Object.create(null);
+      let storage = null;
+      try {
+        const candidate = window.localStorage;
+        const probe = '__nandanvan_probe_' + Date.now();
+        candidate.setItem(probe, '1');
+        candidate.removeItem(probe);
+        storage = candidate;
+      } catch (_) {}
+      return {
+        getItem(key) {
+          if (Object.prototype.hasOwnProperty.call(memory, key)) return memory[key];
+          try { return storage ? storage.getItem(key) : null; } catch (_) { return null; }
+        },
+        setItem(key, value) {
+          memory[key] = String(value);
+          try { if (storage) storage.setItem(key, String(value)); } catch (_) {}
+        },
+        removeItem(key) {
+          memory[key] = null;
+          try { if (storage) storage.removeItem(key); } catch (_) {}
+        }
+      };
+    })();
+    // ERP state consists of JSON-compatible data returned by Supabase.
+    function cloneERPState(value) {
+      return typeof window.structuredClone === 'function'
+        ? window.structuredClone(value) : JSON.parse(JSON.stringify(value));
+    }
+
     const LEGACY_STORAGE_KEY = 'nandanvan_township_erp_guj_v2';
     let cloudRevision = null;
     let confirmedState = null;
@@ -416,8 +449,8 @@ const DEFAULT_STATE = {
 
 function loadAppState() {
   // Never restore financial/member data from an old unauthenticated browser cache.
-  try { localStorage.removeItem(LEGACY_STORAGE_KEY); } catch (_) {}
-  return structuredClone(DEFAULT_STATE);
+  try { ERPStorage.removeItem(LEGACY_STORAGE_KEY); } catch (_) {}
+  return cloneERPState(DEFAULT_STATE);
 }
 
 async function saveAppState() {
@@ -431,11 +464,11 @@ async function saveAppState() {
     const saved = await secureApi('saveData', {state: appState, revision: cloudRevision});
     cloudRevision = saved.revision;
     appState.flats.forEach(f => delete f.password);
-    confirmedState = structuredClone(appState);
+    confirmedState = cloneERPState(appState);
     updateSyncBadgeUI('Supabase Live', true);
     return true;
   } catch (err) {
-    if (confirmedState) appState = structuredClone(confirmedState);
+    if (confirmedState) appState = cloneERPState(confirmedState);
     lastSavedMaintenanceId = null;
     applyThemeAndBranding();
     renderActiveTab();
@@ -487,7 +520,7 @@ async function syncFromSupabase(showNotification = false) {
 
     function getMemberPrefs(flatId) {
       try {
-        const raw = localStorage.getItem(`nandanvan_member_prefs_guj_${flatId}`);
+        const raw = ERPStorage.getItem(`nandanvan_member_prefs_guj_${flatId}`);
         if (raw) return JSON.parse(raw);
       } catch (e) {}
       return {
@@ -497,7 +530,7 @@ async function syncFromSupabase(showNotification = false) {
     }
 
     function saveMemberPrefs(flatId, prefs) {
-      localStorage.setItem(`nandanvan_member_prefs_guj_${flatId}`, JSON.stringify(prefs));
+      ERPStorage.setItem(`nandanvan_member_prefs_guj_${flatId}`, JSON.stringify(prefs));
     }
 
     function applyThemeAndBranding() {
@@ -638,8 +671,8 @@ async function initAuth() {
   populateLoginFlatDropdown();
   updateSyncBadgeUI(isSupabaseConfigured() ? 'Supabase તૈયાર' : 'config.js સેટ કરો', false);
 
-  const token = localStorage.getItem(AUTH_TOKEN_KEY);
-  const savedUser = localStorage.getItem(AUTH_USER_KEY);
+  const token = ERPStorage.getItem(AUTH_TOKEN_KEY);
+  const savedUser = ERPStorage.getItem(AUTH_USER_KEY);
 
   if (!token || !savedUser) {
     showLoginScreen();
@@ -668,8 +701,8 @@ async function initAuth() {
   } catch (err) {
     console.error('Session restore error:', err);
 
-    localStorage.removeItem(AUTH_TOKEN_KEY);
-    localStorage.removeItem(AUTH_USER_KEY);
+    ERPStorage.removeItem(AUTH_TOKEN_KEY);
+    ERPStorage.removeItem(AUTH_USER_KEY);
 
     clearSession();
     showLoginScreen();
@@ -716,17 +749,17 @@ async function handleMobileLogin(e) {
       throw new Error('Invalid login response.');
     }
 
-    localStorage.setItem(AUTH_TOKEN_KEY, result.token);
+    ERPStorage.setItem(AUTH_TOKEN_KEY, result.token);
 
-    localStorage.setItem(AUTH_USER_KEY, JSON.stringify({
+    ERPStorage.setItem(AUTH_USER_KEY, JSON.stringify({
       role: result.role,
       userId: result.userId,
       flatIds: result.flatIds || [],
       expiresAt: result.expiresAt
     }));
 
-    localStorage.removeItem(MEMBER_SESSION_KEY);
-    localStorage.removeItem(ADMIN_SESSION_KEY);
+    ERPStorage.removeItem(MEMBER_SESSION_KEY);
+    ERPStorage.removeItem(ADMIN_SESSION_KEY);
 
     currentUser = result.role === 'admin' ? { role: 'admin' } : (result.role === 'tenant' ? { role: 'tenant', flatId: '' , tenantId: result.userId } : { role: 'member', flatIds: result.flatIds || [], flatId: (result.flatIds || [])[0] || '' });
 
@@ -740,8 +773,8 @@ async function handleMobileLogin(e) {
 
   } catch (err) {
     console.error('Login error:', err);
-    localStorage.removeItem(AUTH_TOKEN_KEY);
-    localStorage.removeItem(AUTH_USER_KEY);
+    ERPStorage.removeItem(AUTH_TOKEN_KEY);
+    ERPStorage.removeItem(AUTH_USER_KEY);
     clearSession();
 
     showToast(err.message || 'લોગિન નિષ્ફળ રહ્યું.', 'error');
@@ -752,7 +785,7 @@ async function handleMobileLogin(e) {
 
 function applySecureState(data) {
   const state = data.state || {};
-  appState = {...structuredClone(DEFAULT_STATE), ...state, settings: {...DEFAULT_STATE.settings, ...(state.settings || {})}};
+  appState = {...cloneERPState(DEFAULT_STATE), ...state, settings: {...DEFAULT_STATE.settings, ...(state.settings || {})}};
   cloudRevision = data.revision;
   if (currentUser.role === 'member') {
     currentUser.flatIds = data.flatIds || [];
@@ -760,23 +793,23 @@ function applySecureState(data) {
   }
   currentUser.tenantProfile = state.tenantProfile || null;
   if (currentUser.role === 'tenant' && state.flats?.[0]) currentUser.flatId = state.flats[0].id;
-  confirmedState = structuredClone(appState);
+  confirmedState = cloneERPState(appState);
   updateSyncBadgeUI('Supabase Live', true);
   applyThemeAndBranding();
   populateLoginFlatDropdown();
 }
 
 function clearSession() {
-  for (const key of [AUTH_TOKEN_KEY, AUTH_USER_KEY, MEMBER_SESSION_KEY, ADMIN_SESSION_KEY, LEGACY_STORAGE_KEY]) localStorage.removeItem(key);
+  for (const key of [AUTH_TOKEN_KEY, AUTH_USER_KEY, MEMBER_SESSION_KEY, ADMIN_SESSION_KEY, LEGACY_STORAGE_KEY]) ERPStorage.removeItem(key);
   currentUser = null;
   cloudRevision = null;
   confirmedState = null;
-  appState = structuredClone(DEFAULT_STATE);
+  appState = cloneERPState(DEFAULT_STATE);
   lastSavedMaintenanceId = null;
 }
 
 async function logoutUser() {
-  const token = localStorage.getItem(AUTH_TOKEN_KEY);
+  const token = ERPStorage.getItem(AUTH_TOKEN_KEY);
 
   try {
     if (token) {
@@ -786,10 +819,10 @@ async function logoutUser() {
     console.error('Logout error:', err);
   }
 
-  localStorage.removeItem(AUTH_TOKEN_KEY);
-  localStorage.removeItem(AUTH_USER_KEY);
-  localStorage.removeItem(MEMBER_SESSION_KEY);
-  localStorage.removeItem(ADMIN_SESSION_KEY);
+  ERPStorage.removeItem(AUTH_TOKEN_KEY);
+  ERPStorage.removeItem(AUTH_USER_KEY);
+  ERPStorage.removeItem(MEMBER_SESSION_KEY);
+  ERPStorage.removeItem(ADMIN_SESSION_KEY);
 
   clearSession();
   activeTab = 'dashboard';
@@ -825,7 +858,7 @@ async function logoutUser() {
       } else {
         const flat = getFlatById(currentUser.flatId);
         if (!flat) {
-          localStorage.removeItem(MEMBER_SESSION_KEY);
+          ERPStorage.removeItem(MEMBER_SESSION_KEY);
           currentUser = null;
           document.getElementById('app-shell').classList.add('hidden');
           document.getElementById('login-screen').classList.remove('hidden');
@@ -885,9 +918,9 @@ async function logoutUser() {
       const allowedIds = (currentUser?.flatIds || []).map(String);
       if (currentUser?.role !== 'member' || !allowedIds.includes(String(flatId))) return;
       currentUser.flatId = String(flatId);
-      const saved = JSON.parse(localStorage.getItem(AUTH_USER_KEY) || '{}');
+      const saved = JSON.parse(ERPStorage.getItem(AUTH_USER_KEY) || '{}');
       saved.selectedFlatId = String(flatId);
-      localStorage.setItem(AUTH_USER_KEY, JSON.stringify(saved));
+      ERPStorage.setItem(AUTH_USER_KEY, JSON.stringify(saved));
       closeMemberFlatChooser();
       enterApp();
     }
@@ -2449,8 +2482,8 @@ async function changeAdminPassword(e) {
 
       showToast('Admin Password સફળતાપૂર્વક બદલાઈ ગયો! ફરી Login કરો.');
 
-      localStorage.removeItem(AUTH_TOKEN_KEY);
-      localStorage.removeItem(AUTH_USER_KEY);
+      ERPStorage.removeItem(AUTH_TOKEN_KEY);
+      ERPStorage.removeItem(AUTH_USER_KEY);
 
       setTimeout(() => {
         location.reload();
@@ -2973,7 +3006,7 @@ ${renderMonthYearPicker('member-exp', memberExpMonth, 'member-expense')}
       if (newPass.length < 6) { showToast('નવો પાસવર્ડ ઓછામાં ઓછા 6 અક્ષરનો હોવો જોઈએ.', 'warning'); return; }
       try {
         await secureApi('changePassword', {oldPassword: document.getElementById('mem-old-pass')?.value || '', newPassword:newPass});
-        localStorage.removeItem(AUTH_TOKEN_KEY); localStorage.removeItem(AUTH_USER_KEY);
+        ERPStorage.removeItem(AUTH_TOKEN_KEY); ERPStorage.removeItem(AUTH_USER_KEY);
         showToast('પાસવર્ડ બદલાયો. નવા પાસવર્ડથી ફરી Login કરો.');
         setTimeout(()=>location.reload(),800);
       } catch(err) { showToast(err.message || 'પાસવર્ડ બદલાયો નથી.', 'error'); }
@@ -3268,7 +3301,7 @@ async function secureApi(action, payload = {}) {
   const url = SUPABASE_CONFIG.url.replace(/\/$/,'') + '/rest/v1/rpc/nandanvan_erp';
   const headers = {'Content-Type':'application/json','apikey':key};
   if (key.startsWith('eyJ')) headers.Authorization = 'Bearer ' + key;
-  const token = localStorage.getItem(AUTH_TOKEN_KEY);
+  const token = ERPStorage.getItem(AUTH_TOKEN_KEY);
   let response;
   try {
     response = await fetch(url, {method:'POST',headers,body:JSON.stringify({p_request:{action,token,...payload}})});
